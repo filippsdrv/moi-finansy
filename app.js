@@ -1090,7 +1090,9 @@ function initDriveBackup() {
     const backupButton = $('driveBackupNow');
 
     if (connectButton) {
-        connectButton.addEventListener('click', connectGoogleDrive);
+        connectButton.addEventListener('click', () => {
+            connectGoogleDrive();
+        });
     }
 
     if (backupButton) {
@@ -1103,12 +1105,15 @@ function initDriveBackup() {
         });
     }
 
-    const last = Number(localStorage.getItem(DRIVE_LAST_KEY) || 0);
+    const last = Number(
+        localStorage.getItem(DRIVE_LAST_KEY) || 0
+    );
 
     if (last && $('driveBackupInfo')) {
         $('driveBackupInfo').textContent =
             'Последняя успешная копия: ' +
-            new Date(last).toLocaleString('ru-RU');
+            new Date(last).toLocaleString('ru-RU') +
+            '. Ежедневная копия создаётся при открытом приложении и действующем разрешении Google.';
     }
 }
 function connectGoogleDrive(backupAfter=false){const clientId=driveClientId();if(!clientId)return driveStatus('Сначала вставь Google OAuth Client ID.');localStorage.setItem(DRIVE_CLIENT_KEY,clientId);if(!window.google?.accounts?.oauth2)return driveStatus('Модуль Google ещё загружается. Подожди несколько секунд и нажми ещё раз.');try{driveTokenClient=google.accounts.oauth2.initTokenClient({client_id:clientId,scope:'https://www.googleapis.com/auth/drive.file',callback:async(resp)=>{if(resp.error){driveStatus('Google не выдал разрешение: '+resp.error);return;}driveAccessToken=resp.access_token;driveReady=true;localStorage.setItem('moi-finansy-drive-granted-v1','1');driveStatus('Google Drive подключён. Проверяю резервную копию…',true);await uploadDriveBackup(backupAfter);}});driveTokenClient.requestAccessToken({prompt:localStorage.getItem('moi-finansy-drive-granted-v1')?'':'consent'});}catch(e){driveStatus('Не удалось подключить Google Drive: '+e.message);}}
