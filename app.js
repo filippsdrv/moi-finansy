@@ -1078,13 +1078,39 @@ function editTransfer(id){const x=(state.transfers||[]).find(z=>String(z.id)===S
 
 
 // Google Drive backup. Compatible with the existing moi-finansy-v2 state.
-const DRIVE_CLIENT_KEY='moi-finansy-drive-client-id-v1';
+const GOOGLE_CLIENT_ID ='467543103633-7bta1l8o740dapfn56tfkgvodc6c8iqi.apps.googleusercontent.com';
 const DRIVE_FILE_KEY='moi-finansy-drive-file-id-v1';
 const DRIVE_LAST_KEY='moi-finansy-drive-last-backup-v1';
 let driveTokenClient=null,driveAccessToken=null,driveReady=false,driveBackupTimer=null;
 function driveStatus(message,ok=false){const el=$('driveBackupStatus');if(!el)return;el.textContent=message;el.style.display='block';el.style.borderColor=ok?'#314c5b':'#634a40';el.style.background=ok?'#1b252a':'#29201c';el.style.color=ok?'#a8cfe4':'#f3b49b';}
-function driveClientId(){return String($('driveClientId')?.value||localStorage.getItem(DRIVE_CLIENT_KEY)||'').trim();}
-function initDriveBackup(){const input=$('driveClientId');if(!input)return;input.value=localStorage.getItem(DRIVE_CLIENT_KEY)||'';input.addEventListener('change',()=>{localStorage.setItem(DRIVE_CLIENT_KEY,input.value.trim());driveReady=false;driveAccessToken=null;driveTokenClient=null;driveStatus('Client ID сохранён. Нажми «Подключить Google Drive».');});$('driveConnect').addEventListener('click',connectGoogleDrive);$('driveBackupNow').addEventListener('click',()=>{if(!driveAccessToken)return connectGoogleDrive(true);uploadDriveBackup(true);});const last=Number(localStorage.getItem(DRIVE_LAST_KEY)||0);if(last)$('driveBackupInfo').textContent='Последняя успешная копия: '+new Date(last).toLocaleString('ru-RU')+'. Ежедневная копия создаётся при открытом приложении и действующем разрешении Google.';}
+function driveClientId() {return GOOGLE_CLIENT_ID;
+}
+function initDriveBackup() {
+    const connectButton = $('driveConnect');
+    const backupButton = $('driveBackupNow');
+
+    if (connectButton) {
+        connectButton.addEventListener('click', connectGoogleDrive);
+    }
+
+    if (backupButton) {
+        backupButton.addEventListener('click', () => {
+            if (!driveAccessToken) {
+                connectGoogleDrive(true);
+            } else {
+                uploadDriveBackup(true);
+            }
+        });
+    }
+
+    const last = Number(localStorage.getItem(DRIVE_LAST_KEY) || 0);
+
+    if (last && $('driveBackupInfo')) {
+        $('driveBackupInfo').textContent =
+            'Последняя успешная копия: ' +
+            new Date(last).toLocaleString('ru-RU');
+    }
+}
 function connectGoogleDrive(backupAfter=false){const clientId=driveClientId();if(!clientId)return driveStatus('Сначала вставь Google OAuth Client ID.');localStorage.setItem(DRIVE_CLIENT_KEY,clientId);if(!window.google?.accounts?.oauth2)return driveStatus('Модуль Google ещё загружается. Подожди несколько секунд и нажми ещё раз.');try{driveTokenClient=google.accounts.oauth2.initTokenClient({client_id:clientId,scope:'https://www.googleapis.com/auth/drive.file',callback:async(resp)=>{if(resp.error){driveStatus('Google не выдал разрешение: '+resp.error);return;}driveAccessToken=resp.access_token;driveReady=true;localStorage.setItem('moi-finansy-drive-granted-v1','1');driveStatus('Google Drive подключён. Проверяю резервную копию…',true);await uploadDriveBackup(backupAfter);}});driveTokenClient.requestAccessToken({prompt:localStorage.getItem('moi-finansy-drive-granted-v1')?'':'consent'});}catch(e){driveStatus('Не удалось подключить Google Drive: '+e.message);}}
 async function driveApi(url,options={}){const response=await fetch(url,{...options,headers:{Authorization:'Bearer '+driveAccessToken,...(options.headers||{})}});if(!response.ok){const body=await response.text().catch(()=> '');if(response.status===401){driveAccessToken=null;driveReady=false;}throw new Error('Google Drive API '+response.status+(body?': '+body.slice(0,180):''));}return response.status===204?null:response.json();}
 const DRIVE_LASTDATE_KEY='moi-finansy-drive-last-date-v1',DRIVE_GRANTED_KEY='moi-finansy-drive-granted-v1';
@@ -3688,9 +3714,9 @@ window.__coachForecast=function(){try{ALL=ops();const n=new Date(),D=distCalc(ym
  window.__lock={on:lon,unlock,renderSec};
 
  /* ========== восстановление ========== */
- const gId=()=>String((($('driveClientId')||{}).value)||localStorage.getItem('moi-finansy-drive-client-id-v1')||'').trim();
+ const gId = () => GOOGLE_CLIENT_ID;
  const GR='moi-finansy-drive-granted-v1';
- function gToken(interactive){return new Promise(res=>{if(window.driveAccessToken)return res(true);const id=gId();if(!id){if(interactive)alert('Сначала вставьте Google OAuth Client ID в разделе «Резервные копии».');return res(false)}
+ function gToken(interactive){return new Promise(res=>{if (driveAccessToken) return res(true);const id=gId();if(!id){if(interactive)alert('Сначала вставьте Google OAuth Client ID в разделе «Резервные копии».');return res(false)}
   if(!(window.google&&google.accounts&&google.accounts.oauth2)){if(interactive)alert('Модуль Google ещё загружается или нет интернета. Попробуйте через несколько секунд.');return res(false)}
   try{const tc=google.accounts.oauth2.initTokenClient({client_id:id,scope:'https://www.googleapis.com/auth/drive.file',callback:r=>{if(r.error)return res(false);driveAccessToken=r.access_token;localStorage.setItem(GR,'1');res(true)},error_callback:()=>res(false)});tc.requestAccessToken({prompt:localStorage.getItem(GR)?'':'consent'})}catch(e){res(false)}})}
  async function listDrive(){const q=encodeURIComponent("name contains 'moi-finansy-backup' and trashed=false");const r=await driveApi('https://www.googleapis.com/drive/v3/files?q='+q+'&orderBy='+encodeURIComponent('modifiedTime desc')+'&pageSize=30&fields='+encodeURIComponent('files(id,name,modifiedTime)')+'&spaces=drive');return (r&&r.files)||[]}
